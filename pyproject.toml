@@ -1,0 +1,30 @@
+# Lint / format config for the Python code (backend/, evals/, frontend/server.py).
+#   docker compose run --rm lint            (ruff check + ruff format --check, in a pinned container)
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = ["frontend/node_modules", "frontend/dist", "data", "reports"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade, simplify, naming
+select = ["F", "E", "W", "I", "B", "UP", "SIM", "N"]
+ignore = [
+  "E501",   # line length is the formatter's job; what it cannot break is long string literals
+  "E731",   # small lambdas used as local key functions
+  "B008",   # FastAPI Query(...) defaults in signatures is the framework idiom
+  "SIM108", # ternaries are not always clearer
+  "N806",   # short upper-case locals used for tables (e.g. L, F) in report code
+  "UP007",  # Optional[X] vs X | None: both are fine on 3.11; not worth the churn
+  "UP038",  # isinstance(x, (A, B)) vs A | B: same
+  "B905",   # zip(strict=) on lists built to the same length in the same expression
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/tests/*" = ["N802", "N812", "E501"]
+"evals/run.py" = ["E402"]                       # sys.path set up before importing the engine
+"frontend/server.py" = ["N802"]                       # do_GET / do_POST: names required by http.server
+"backend/src/app/llm/runtime.py" = ["N818"]          # `Disabled` reads better at call sites than DisabledError
+"backend/src/app/intensity/ensemble.py" = ["N803"]   # X is the scikit-learn convention for a feature matrix
+
+[tool.ruff.format]
+quote-style = "double"

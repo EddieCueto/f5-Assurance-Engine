@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text Engine</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1c1c1a; --muted: #6b6b66; --line: #e3e2dd;
+    --accent: #2f5d8a; --warn: #a15c07; --bad: #a32d2d; --ok: #2e6b3a; --chip: #efeee9;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --panel: #1f1f1d; --ink: #e9e8e3; --muted: #9a9993; --line: #33332f;
+            --accent: #7fb0de; --warn: #e0a24a; --bad: #e07a7a; --ok: #7cc48b; --chip: #2a2a27; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  nav { display: flex; gap: 4px; }
+  nav button { border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
+  nav button.active { background: var(--chip); color: var(--ink); }
+  #status { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.bad { background: var(--bad); }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px; }
+  section { display: none; } section.active { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  input[type=text].q { min-width: 340px; flex: 1; }
+  button.primary { font: inherit; background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+  .result { padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .result:first-child { border-top: 0; }
+  .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .chip { background: var(--chip); border-radius: 4px; padding: 0 6px; font-size: 12px; }
+  .chip.warn { color: var(--warn); }
+  .bar { display: inline-block; height: 6px; border-radius: 3px; background: var(--accent); vertical-align: middle; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  pre { font: 12px/1.4 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; max-height: 420px; white-space: pre-wrap; }
+  .muted { color: var(--muted); } .warn { color: var(--warn); } .bad { color: var(--bad); } .ok { color: var(--ok); }
+  .chip.bad { color: var(--bad); } .chip.ok { color: var(--ok); }
+  a { color: var(--accent); cursor: pointer; }
+  h2 { font-size: 14px; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Text Engine</h1>
+  <nav>
+    <button data-tab="compliance">Compliance</button>
+    <button data-tab="search" class="active">Search</button>
+    <button data-tab="incidents">Incidents → clauses</button>
+    <button data-tab="drafts">Draft bindings</button>
+    <button data-tab="review">Model review</button>
+    <button data-tab="sources">Sources &amp; data quality</button>
+    <button data-tab="status">Status</button>
+  </nav>
+  <div id="status"><span class="dot" id="dot"></span><span id="statusText">connecting…</span></div>
+</header>
+<main>
+  <section id="search" class="active">
+    <div class="card">
+      <form id="searchForm" class="row">
+        <label style="flex:1">Query<input type="text" class="q" name="query" placeholder="e.g. certificate expiry, SVC-026, DR test targets" required></label>
+        <label>Kind<select name="doc_kind"><option value="">any</option><option>record</option><option>gap</option><option>policy_clause</option><option>policy_table</option><option>policy_meta</option></select></label>
+        <label>Min intensity<input type="number" name="min_intensity" min="0" max="1" step="0.05" style="width:90px"></label>
+        <label>From<input type="date" name="time_from"></label>
+        <label>To<input type="date" name="time_to"></label>
+        <label>Service<input type="text" name="service" placeholder="SVC-001" style="width:100px"></label>
+        <label>DQ flag<input type="text" name="dq" placeholder="missing_period" style="width:140px"></label>
+        <label>Models<select name="review"><option value="">any</option><option value="true">disagree (needs review)</option><option value="false">agree</option></select></label>
+        <label>Recency half-life (d)<input type="number" name="half_life" min="1" style="width:110px"></label>
+        <button class="primary" type="submit">Search</button>
+      </form>
+    </div>
+    <div class="card" id="results"><span class="muted">Results appear here.</span></div>
+    <div class="card" id="docDetail" style="display:none"></div>
+  </section>
+
+  <section id="compliance">
+    <div class="card"><h2>Compliance posture</h2><div id="postureHead" class="muted">Loading…</div></div>
+    <div class="card"><h2>Requirements</h2><div id="postureReqs" class="muted">…</div></div>
+    <div class="card"><h2>Services that would fail an audit today</h2><div id="postureEnts" class="muted">…</div></div>
+    <div class="card"><h2>Accepted incident links <span class="chip">AI-suggested, human-accepted</span></h2>
+      <p class="muted" style="font-size:12px">Incidents an analyst confirmed as evidence against a clause. Annotations only: they do not change verdicts.</p>
+      <div id="postureLinks" class="muted">…</div></div>
+    <div class="card"><h2>Findings</h2>
+      <form id="findForm" class="row">
+        <label>Status<select name="status"><option value="">all findings</option><option>non_compliant</option><option>insufficient_evidence</option>
+          <option>observation</option><option>accepted_risk</option><option>compliant</option><option>not_applicable</option></select></label>
+        <label>Tier<select name="tier"><option value="">any</option><option>T1</option><option>T2</option><option>T3</option></select></label>
+        <label>Requirement<input type="text" name="binding" placeholder="RS-3.dr_tier1" style="width:180px"></label>
+        <label>Entity<input type="text" name="entity" placeholder="SVC-007" style="width:100px"></label>
+        <button class="primary" type="submit">Show</button>
+      </form>
+      <div id="findList" class="muted" style="margin-top:8px">…</div></div>
+    <div class="card" id="findDetail" style="display:none"></div>
+    <div class="card"><h2>Exceptions (RS-8 validity)</h2><div id="excTable" class="muted">…</div></div>
+  </section>
+
+  <section id="incidents">
+    <div class="card"><h2>Incidents linked to policy clauses <span class="chip">AI-suggested</span></h2>
+      <p class="muted" style="font-size:12px">A local LLM proposes which clause each incident is evidence against. A link is
+        <b>corroborated</b> only if both quotes appear word for word in their sources and an independent NLI model agrees;
+        otherwise it goes to review. Suggestions never change a verdict.</p>
+      <div id="llmStatus" class="muted">Loading…</div>
+      <div style="margin-top:6px"><button id="llmRun">Classify again</button></div>
+    </div>
+    <div class="card"><h2>Control weakness candidates</h2>
+      <p class="muted" style="font-size:12px">Corroborated incident links where the rules currently say the service is compliant (or the risk is accepted):
+        the control passed on paper but failed in practice.</p>
+      <div id="weakList" class="muted">…</div></div>
+    <div class="card"><h2>Suggestions</h2>
+      <form id="sugForm" class="row">
+        <label>State<select name="state"><option value="">all</option><option>corroborated</option><option>needs_review</option>
+          <option>unverified</option><option>none</option><option>nli_only</option></select></label>
+        <label>Clause<input type="text" name="clause" placeholder="RS-6" style="width:80px"></label>
+        <button class="primary" type="submit">Show</button>
+      </form>
+      <div id="sugList" class="muted" style="margin-top:8px">…</div></div>
+  </section>
+
+  <section id="drafts">
+    <div class="card"><h2>Draft rule bindings from policy text <span class="chip">AI-drafted</span></h2>
+      <p class="muted" style="font-size:12px">For a policy in the catalogue, a local LLM drafts the <code>standards:</code> entry of
+        <code>config/requirements.yaml</code>: one check template per requirement, fields from the data, values only as references to
+        the policy text. Each binding is validated and dry-run (non-official). Accept the good ones and export them as YAML
+        to commit. Nothing is applied automatically.</p>
+      <form id="draftForm" class="row">
+        <label>Policy<select name="policy" id="draftPolicy"></select></label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="compare"> compare with hand-written bindings (leave-one-out)</label>
+        <button class="primary" type="submit">Draft</button>
+        <a id="draftExport" target="_blank">export accepted (YAML)</a>
+      </form>
+      <div id="draftStatus" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div id="draftBody"></div>
+  </section>
+
+  <section id="review">
+    <div class="card"><h2>Random Forest vs neural model</h2>
+      <p class="muted" id="ensSummary">Loading…</p>
+      <p class="muted" style="font-size:12px">Both models score each document 0–100 on the same target. If they differ by more than the threshold,
+        the higher score is used and the document is listed here. Give a label (0–1); labels are used the next time the data is evaluated.</p>
+      <button id="reeval">Re-evaluate now</button> <span id="reevalMsg" class="muted"></span>
+    </div>
+    <div class="card" id="reviewList"><span class="muted">Loading…</span></div>
+  </section>
+
+  <section id="sources">
+    <div class="card"><h2>Sources</h2><div id="sourcesTable" class="muted">Loading…</div></div>
+    <div class="card" id="qualityDetail" style="display:none"></div>
+  </section>
+
+  <section id="status">
+    <div class="card"><h2>Engine</h2><pre id="healthJson">…</pre></div>
+  </section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function api(path, opts = {}) {
+  const r = await fetch("/api" + path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const body = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, body };
+}
+
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button, main section").forEach((e) => e.classList.remove("active"));
+  b.classList.add("active"); $("#" + b.dataset.tab).classList.add("active");
+  if (b.dataset.tab === "sources") loadSources();
+  if (b.dataset.tab === "review") loadReview();
+  if (b.dataset.tab === "incidents") loadIncidents();
+  if (b.dataset.tab === "drafts") loadDrafts();
+  if (b.dataset.tab === "compliance") loadCompliance();
+});
+
+async function pollHealth() {
+  const { body } = await api("/health").catch(() => ({ body: { status: "unreachable" } }));
+  const st = body.status || "unreachable";
+  $("#dot").className = "dot " + (st === "ok" ? "ok" : st === "initializing" ? "busy" : "bad");
+  const phase = body.bootstrap ? body.bootstrap.phase : st;
+  const prog = (body.progress || [])[0];
+  $("#statusText").textContent = st === "ok" ? `ready · ${body.qdrant_documents} documents` : `${phase}${prog ? " · " + prog : ""}`;
+  $("#healthJson").textContent = JSON.stringify(body, null, 2);
+}
+pollHealth(); setInterval(pollHealth, 4000);
+
+$("#searchForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const req = { query: f.get("query"), top_k: 25 };
+  if (f.get("doc_kind")) req.doc_kind = [f.get("doc_kind")];
+  if (f.get("min_intensity")) req.min_intensity = parseFloat(f.get("min_intensity"));
+  if (f.get("time_from")) req.time_from = f.get("time_from");
+  if (f.get("time_to")) req.time_to = f.get("time_to") + "T23:59:59";
+  if (f.get("service")) req.entities = { service: [f.get("service").trim().toUpperCase()] };
+  if (f.get("dq")) req.dq_codes = [f.get("dq").trim()];
+  if (f.get("review")) req.needs_review = f.get("review") === "true";
+  if (f.get("half_life")) req.recency_half_life_days = parseFloat(f.get("half_life"));
+  $("#results").innerHTML = '<span class="muted">Searching…</span>';
+  const { ok, body } = await api("/search", { method: "POST", body: JSON.stringify(req) });
+  if (!ok) { $("#results").innerHTML = `<span class="bad">${esc(body.detail || "search failed")}</span>`; return; }
+  if (!body.results.length) { $("#results").innerHTML = '<span class="muted">No results.</span>'; return; }
+  $("#results").innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">${body.results.length} results · ${body.took_ms} ms</div>` +
+    body.results.map((r) => `
+      <div class="result" data-id="${esc(r.doc_id)}">
+        <div>${esc(r.text)}</div>
+        <div class="meta">
+          <span title="intensity"><span class="bar" style="width:${Math.round(r.intensity * 60)}px"></span> ${r.intensity.toFixed(2)}</span>
+          <span class="chip">${esc(r.doc_kind)}</span>
+          ${r.event_time ? `<span>${esc(r.event_time.slice(0, 10))} <span class="muted">(${esc(r.time_confidence)})</span></span>` : ""}
+          <span>${esc(r.source_ref)}</span>
+          ${(r.dq_codes || []).map((c) => `<span class="chip warn">${esc(c)}</span>`).join("")}
+          ${ensChip(r.ensemble)}
+        </div>
+      </div>`).join("");
+  document.querySelectorAll(".result").forEach((el) => el.onclick = () => showDoc(el.dataset.id));
+};
+
+const pts = (x) => x == null ? "–" : (x * 100).toFixed(1);
+function ensChip(e) {
+  if (!e || e.nn_cal == null) return "";
+  return `<span class="chip ${e.needs_review ? "warn" : ""}" title="Random Forest vs calibrated neural score (0–100); threshold ${e.threshold}">` +
+    `RF ${pts(e.rf)} · NN ${pts(e.nn_cal)} · Δ ${e.diff.toFixed(1)}${e.needs_review ? " · review" : ""}</span>`;
+}
+
+async function loadReview() {
+  const [{ body: h }, { ok, body }] = await Promise.all([api("/health"), api("/intensity/review?limit=100")]);
+  const s = h.intensity_ensemble || {};
+  $("#ensSummary").textContent = s.fitted
+    ? `Threshold ${s.threshold_points} points · agreement ${s.agreement_rate == null ? "–" : (s.agreement_rate * 100).toFixed(1) + "%"} · ` +
+      `${s.flagged} of ${s.documents} documents flagged · RF error ${s.rf_oof_mae} · NN error ${s.nn_cal_oof_mae} · ${s.feedback_labels} human labels`
+    : (s.enabled === false ? "Ensemble disabled (INTENSITY_ENSEMBLE=off)." : (s.skipped || "Not fitted yet (evaluation running?)."));
+  if (!ok) { $("#reviewList").innerHTML = `<span class="bad">${esc(body.detail || "failed")}</span>`; return; }
+  if (!body.items.length) { $("#reviewList").innerHTML = '<span class="muted">Nothing to review: the models agree on every document.</span>'; return; }
+  $("#reviewList").innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">${body.total} flagged · largest gap first</div>
+    <table><tr><th>document</th><th class="num">RF</th><th class="num">NN</th><th class="num">Δ</th><th>label 0–1</th></tr>${body.items.map((it) =>
+    `<tr><td><a data-doc="${esc(it.doc_id)}">${esc(it.source_ref)}</a><div class="muted" style="font-size:12px">${esc(it.text.slice(0, 160))}</div></td>
+     <td class="num">${pts(it.rf)}</td><td class="num">${pts(it.nn_cal)}</td><td class="num">${it.diff.toFixed(1)}</td>
+     <td><input type="number" min="0" max="1" step="0.05" style="width:70px" value="${it.human_label ?? ""}" data-label="${esc(it.doc_id)}">
+       <button data-save="${esc(it.doc_id)}">Save</button></td></tr>`).join("")}</table>`;
+  document.querySelectorAll("[data-doc]").forEach((a) => a.onclick = () => { document.querySelector('nav button[data-tab="search"]').click(); showDoc(a.dataset.doc); });
+  document.querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => {
+    const inp = [...document.querySelectorAll("[data-label]")].find((i) => i.dataset.label === b.dataset.save);
+    const v = parseFloat(inp.value);
+    if (isNaN(v) || v < 0 || v > 1) { inp.focus(); return; }
+    const r = await api("/intensity/feedback", { method: "POST", body: JSON.stringify({ doc_id: b.dataset.save, label: v }) });
+    b.textContent = r.ok ? "Saved" : "Error";
+  });
+}
+$("#reeval").onclick = async () => {
+  const r = await api("/evaluate", { method: "POST" });
+  $("#reevalMsg").textContent = r.ok ? "Started; the status dot turns green when done." : (r.body.detail || "could not start");
+};
+
+const STATUS_CLASS = { non_compliant: "bad", insufficient_evidence: "warn", observation: "warn", accepted_risk: "muted", compliant: "ok", not_applicable: "muted" };
+const st = (s) => `<span class="chip ${STATUS_CLASS[s] || ""}">${esc(s)}</span>`;
+const CNT = ["non_compliant", "insufficient_evidence", "observation", "accepted_risk", "compliant", "not_applicable"];
+
+async function loadCompliance() {
+  const { ok, body } = await api("/assurance/posture");
+  if (!ok) { $("#postureHead").textContent = body.detail || "not available"; return; }
+  const pol = body.policies.map((p) => `${p.doc_id} v${p.version} (effective ${p.effective_date})`).join(", ");
+  $("#postureHead").innerHTML = `Assessment <b>${esc(body.assessment_id)}</b> · as of ${esc(body.as_of)} · policy ${esc(pol)}<br>
+    ${CNT.map((k) => `${st(k)} ${body.counts[k]}`).join(" ")}<br>
+    <b>${body.entities_failing}</b> of ${body.entities} services would fail an audit today ·
+    ${Object.entries(body.by_tier).map(([t, v]) => `${esc(t)}: ${v.failing}/${v.entities}`).join(" · ")}
+    · <a href="/api/assurance/assessments/${encodeURIComponent(body.assessment_id)}" target="_blank">assessment record (JSON)</a>`;
+  $("#postureReqs").innerHTML = `<table><tr><th>requirement</th><th>clause text</th><th>status</th>${CNT.map((k) => `<th class="num">${k.replace("_", " ")}</th>`).join("")}</tr>${body.by_requirement.map((r) =>
+    `<tr><td><a data-bind="${esc(r.binding)}">${esc(r.binding)}</a></td><td class="muted" style="font-size:12px">${esc((r.text || "").slice(0, 110))}</td><td>${st(r.status)}</td>
+     ${CNT.map((k) => `<td class="num">${r.counts[k] || ""}</td>`).join("")}</tr>`).join("")}</table>`;
+  const failing = body.by_entity.filter((e) => e.would_fail_audit);
+  $("#postureEnts").innerHTML = failing.length ? `<table><tr><th>service</th><th>tier</th><th>status</th><th>failing requirements</th></tr>${failing.map((e) =>
+    `<tr><td><a data-ent="${esc(e.entity)}">${esc(e.entity)}</a> <span class="muted">${esc(e.name || "")}</span></td><td>${esc(e.tier || "unregistered")}</td><td>${st(e.status)}</td>
+     <td style="font-size:12px">${e.failing.map((f) => `<div><a data-fid="${esc(f.binding + "|" + e.entity)}">${esc(f.binding)}</a>: ${esc(f.reason)}</div>`).join("")}</td></tr>`).join("")}</table>` : "None.";
+  const il = body.incident_links || { accepted: [], by_entity: {} };
+  $("#postureLinks").innerHTML = (il.accepted.length ? `<table><tr><th>incident</th><th>service</th><th>clause</th><th>rule verdict</th><th>weakness</th><th>note</th></tr>${il.accepted.map((x) =>
+    `<tr><td>${esc(x.incident)}</td><td><a data-ent="${esc(x.entity)}">${esc(x.entity)}</a></td><td>${esc(x.clause)}</td><td>${x.rule_statuses.map(st).join(" ") || "—"}</td>
+     <td style="font-size:12px">${x.weakness_candidate ? '<span class="chip bad">control weakness</span> ' : ""}${esc(x.weakness || "")}</td><td class="muted" style="font-size:12px">${esc(x.review.note || "")}</td></tr>`).join("")}</table>` : "No accepted links yet.")
+    + `<div class="muted" style="font-size:12px;margin-top:6px">${il.awaiting_review} suggestion(s) awaiting review · classification ${esc(il.job.state || "")} ${il.job.done ?? 0}/${il.job.total ?? 0}</div>`;
+  document.querySelectorAll("#postureEnts tr").forEach((tr) => {
+    const a = tr.querySelector("[data-ent]"); const links = a && il.by_entity[a.dataset.ent];
+    if (links) a.insertAdjacentHTML("afterend", ` <span class="chip warn" title="accepted incident links">${links.length} incident link(s)</span>`);
+  });
+  document.querySelectorAll("[data-bind]").forEach((a) => a.onclick = () => { $("#findForm").binding.value = a.dataset.bind; $("#findForm").status.value = ""; loadFindings(); });
+  document.querySelectorAll("[data-ent]").forEach((a) => a.onclick = () => { $("#findForm").entity.value = a.dataset.ent; $("#findForm").binding.value = ""; loadFindings(); });
+  document.querySelectorAll("[data-fid]").forEach((a) => a.onclick = () => showFinding(a.dataset.fid));
+  loadFindings(); loadExceptions();
+}
+async function loadFindings() {
+  const f = new FormData($("#findForm")); const q = new URLSearchParams();
+  for (const k of ["status", "tier", "binding", "entity"]) if (f.get(k)) q.set(k, f.get(k).trim());
+  const { body } = await api("/assurance/findings?" + q.toString());
+  $("#findList").innerHTML = !body.findings || !body.findings.length ? "No findings." :
+    `<div style="font-size:12px">${body.total} finding(s)</div><table><tr><th>status</th><th>requirement</th><th>service</th><th>tier</th><th>reason</th><th class="num">evidence</th></tr>${body.findings.map((v) =>
+    `<tr><td>${st(v.status)}</td><td><a data-f="${esc(v.id)}">${esc(v.binding)}</a></td><td>${esc(v.entity)}</td><td>${esc(v.entity_tier || "")}</td>
+     <td style="font-size:12px">${esc(v.reason)}${v.exception ? ` <span class="chip">${esc(v.exception)}</span>` : ""}</td><td class="num">${v.evidence_count}</td></tr>`).join("")}</table>`;
+  document.querySelectorAll("[data-f]").forEach((a) => a.onclick = () => showFinding(a.dataset.f));
+}
+$("#findForm").onsubmit = (e) => { e.preventDefault(); loadFindings(); };
+async function showFinding(id) {
+  const { ok, body } = await api("/assurance/findings/" + encodeURIComponent(id));
+  const d = $("#findDetail"); d.style.display = "block";
+  if (!ok) { d.textContent = body.detail || "not found"; return; }
+  const v = body.finding;
+  const params = Object.entries(v.params || {}).map(([k, p]) => `<li><code>${esc(k)}</code> ${esc(p.op)} ${esc(p.value)} ${esc(p.unit || "")} — from
+      <i>"${esc(p.source.text)}"</i> <span class="muted">(${esc(p.source.policy)}, ${esc(p.source.source_ref)})</span></li>`).join("");
+  d.innerHTML = `<h2>${esc(v.binding)} · ${esc(v.entity)} ${v.entity_name ? `(${esc(v.entity_name)})` : ""} ${st(v.status)}
+      ${v.underlying_status ? `<span class="muted">underlying: ${esc(v.underlying_status)}</span>` : ""}</h2>
+    <p><b>Requirement ${esc(v.requirement ? v.requirement.id : "")}:</b> "${esc(v.requirement ? v.requirement.text : "not found in policy")}"
+      <span class="muted">${esc(v.requirement ? v.requirement.source_ref : "")}</span></p>
+    ${(v.cites || []).length ? `<p class="muted">Applies: ${v.cites.map((c) => `${esc(c.id)} "${esc(c.text)}"`).join(" · ")}</p>` : ""}
+    ${v.interpretation ? `<p class="warn">Interpretation: ${esc(v.interpretation)}</p>` : ""}
+    ${params ? `<div class="muted">Policy values used</div><ul>${params}</ul>` : ""}
+    <div class="muted">Reasons</div><ul>${v.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+    ${v.exception ? `<p>Exception <b>${esc(v.exception.id)}</b> applied: approved by ${esc(v.exception.approved_by)}, expires ${esc(v.exception.expires_on)} (${esc(v.exception.source_ref)})</p>` : ""}
+    ${(v.exceptions_rejected || []).map((x) => `<p class="warn">Exception ${esc(x.id)} not applied: ${esc(x.problems.join("; "))} (${esc(x.source_ref)})</p>`).join("")}
+    <div class="muted">Evidence (${v.evidence.length})</div>
+    ${v.evidence.map((e) => `<details><summary>${esc(e.source_ref)} ${e.note ? `<span class="chip">${esc(e.note)}</span>` : ""} <span class="muted">${esc(JSON.stringify(e.values))}</span></summary>
+      ${e.document ? `<p>${esc(e.document.text)}</p><pre>${esc(JSON.stringify(e.document.raw, null, 2))}</pre>` : '<p class="muted">document not found</p>'}</details>`).join("") || '<p class="muted">none</p>'}
+    <p class="muted" style="font-size:12px">Assessment ${esc(body.assessment_id)} · inputs ${esc(body.assessment.inputs_sha256.slice(0, 16))}… · verdicts ${esc(body.assessment.verdicts_sha256.slice(0, 16))}…</p>`;
+  d.scrollIntoView({ behavior: "smooth" });
+}
+async function loadExceptions() {
+  const { body } = await api("/assurance/exceptions");
+  $("#excTable").innerHTML = `<table><tr><th>exception</th><th>service</th><th>clause</th><th>approved by</th><th>expires</th><th>valid</th><th>problems / applied to</th></tr>${(body.exceptions || []).map((x) =>
+    `<tr><td>${esc(x.id)}</td><td>${esc(x.entity)}</td><td>${esc(x.clause)}</td><td>${esc(x.approved_by || "—")}</td><td>${esc(x.expires_on || "—")}</td>
+     <td>${x.valid ? '<span class="ok">valid</span>' : '<span class="bad">invalid</span>'}</td>
+     <td style="font-size:12px">${esc(x.valid ? (x.applied_to.join(", ") || "valid; no failing verdict to cover") : x.problems.join("; "))}</td></tr>`).join("")}</table>`;
+}
+
+async function showDoc(id) {
+  const { body } = await api("/documents/" + encodeURIComponent(id));
+  const d = $("#docDetail"); d.style.display = "block";
+  d.innerHTML = `<h2>${esc(body.source_ref)}</h2>
+    <p>${esc(body.text)}</p>
+    <div class="row" style="align-items:start">
+      <div style="flex:1;min-width:300px"><div class="muted">Data-quality flags</div>
+        ${(body.dq_flags || []).length ? `<table><tr><th>code</th><th>field</th><th>detail</th></tr>${body.dq_flags.map((f) =>
+          `<tr><td class="${f.severity === "warn" ? "warn" : "muted"}">${esc(f.code)}</td><td>${esc(f.field)}</td><td>${esc(f.detail)}</td></tr>`).join("")}</table>` : '<p class="muted">none</p>'}
+        <div class="muted" style="margin-top:10px">Intensity ${body.intensity}</div><pre>${esc(JSON.stringify(body.intensity_source, null, 2))}</pre></div>
+      <div style="flex:1;min-width:300px"><div class="muted">Raw</div><pre>${esc(JSON.stringify(body.raw, null, 2))}</pre>
+        <div class="muted">Normalized fields</div><pre>${esc(JSON.stringify(body.fields, null, 2))}</pre></div>
+    </div>`;
+  d.scrollIntoView({ behavior: "smooth" });
+}
+
+async function loadSources() {
+  const { body } = await api("/sources");
+  if (!Array.isArray(body) || !body.length) { $("#sourcesTable").innerHTML = '<span class="muted">No sources yet (still ingesting?).</span>'; return; }
+  $("#sourcesTable").innerHTML = `<table><tr><th>source</th><th class="num">documents</th><th>as of</th><th>ingested</th><th></th></tr>${body.map((s) =>
+    `<tr><td>${esc(s.source_file)}</td><td class="num">${s.doc_count}</td><td>${esc(s.as_of)}</td><td class="muted">${esc((s.ingested_at || "").slice(0, 19))}</td>
+     <td><a data-src="${esc(s.source_file)}">quality report</a></td></tr>`).join("")}</table>`;
+  document.querySelectorAll("[data-src]").forEach((a) => a.onclick = () => showQuality(a.dataset.src));
+}
+
+async function showQuality(src) {
+  const { body } = await api("/sources/" + src + "/quality");
+  const q = $("#qualityDetail"); q.style.display = "block";
+  const flags = Object.entries(body.flags || {});
+  q.innerHTML = `<h2>${esc(src)}</h2>
+    <p class="muted">${body.records} records · ${body.records_with_warnings} with warnings · ${body.quarantine.length} quarantined</p>
+    ${flags.length ? `<table><tr><th>flag</th><th>severity</th><th class="num">count</th><th>fields</th><th>example</th></tr>${flags.map(([code, f]) =>
+      `<tr><td>${esc(code)}</td><td class="${f.severity === "warn" ? "warn" : "muted"}">${f.severity}</td><td class="num">${f.count}</td>
+       <td>${esc(Object.entries(f.by_field).map(([k, v]) => `${k} (${v})`).join(", "))}</td>
+       <td class="muted">${esc(f.examples[0] ? f.examples[0].ref + ": " + (f.examples[0].detail || "") : "")}</td></tr>`).join("")}</table>` : '<p class="muted">No flags.</p>'}
+    <details style="margin-top:10px"><summary class="muted">Full report</summary><pre>${esc(JSON.stringify(body, null, 2))}</pre></details>`;
+}
+
+// ---------------------------------------------------------------- Part B: incidents -> clauses
+const SUG_CLASS = { corroborated: "ok", needs_review: "warn", unverified: "bad", none: "", nli_only: "warn" };
+const sst = (s) => `<span class="chip ${SUG_CLASS[s] || ""}">${esc(s)}</span>`;
+function mark(text, quote) {
+  if (!quote) return esc(text);
+  const i = text.toLowerCase().indexOf(quote.toLowerCase().trim());
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + quote.trim().length)) + "</mark>" + esc(text.slice(i + quote.trim().length));
+}
+function sugRow(s) {
+  const l = s.llm || {}, c = s.checks || {};
+  const cand = (s.candidates || []).map((x) => `${esc(x.clause)} <span class="muted">nli ${x.nli.toFixed(2)}</span>`).join(" · ");
+  const rv = (s.rule_verdicts || []).map((v) => st(v.status)).join(" ");
+  const rev = s.review ? `<span class="chip ${s.review.decision === "accept" ? "ok" : "bad"}">${esc(s.review.decision)}ed</span> <span class="muted">${esc(s.review.note || "")}</span>` :
+    (s.clause ? `<button data-acc="${esc(s.id)}">accept</button> <button data-rej="${esc(s.id)}">reject</button>` : "");
+  return `<tr><td><b>${esc(s.incident)}</b><br><span class="muted">${esc(s.entity || "")}</span></td>
+    <td style="font-size:12px">${mark(s.text, l.incident_quote)}${l.weakness ? `<div class="muted" style="margin-top:4px">→ ${esc(l.weakness)}</div>` : ""}
+      ${l.clause_quote && s.clause ? `<div style="margin-top:4px">clause: <i>"${esc(l.clause_quote)}"</i></div>` : ""}
+      ${(c.problems || []).length ? `<div class="warn">${c.problems.map(esc).join("; ")}</div>` : ""}</td>
+    <td>${esc(s.clause || "—")}<br>${sst(s.state)}${s.weakness_candidate ? ' <span class="chip bad">weakness</span>' : ""}</td>
+    <td style="font-size:12px">${cand}</td><td>${rv || '<span class="muted">—</span>'}</td><td style="font-size:12px">${rev}</td></tr>`;
+}
+const SUG_HEAD = `<tr><th>incident</th><th>text (quote highlighted)</th><th>clause</th><th>candidates</th><th>rule verdict</th><th>review</th></tr>`;
+function bindReview(root) {
+  root.querySelectorAll("[data-acc],[data-rej]").forEach((b) => b.onclick = async () => {
+    const id = b.dataset.acc || b.dataset.rej, decision = b.dataset.acc ? "accept" : "reject";
+    const note = prompt(`Note for ${decision} (optional)`) ?? "";
+    await api(`/llm/suggestions/${encodeURIComponent(id)}/review`, { method: "POST", body: JSON.stringify({ decision, note: note || null }) });
+    loadIncidents();
+  });
+}
+let llmTimer = null;
+async function loadIncidents() {
+  const { body: stt } = await api("/llm/status");
+  const pct = stt.total ? Math.round(100 * stt.done / stt.total) : 0;
+  $("#llmStatus").innerHTML = `${esc(stt.state)} · ${esc(stt.mode || "")} · ${stt.done ?? 0}/${stt.total ?? 0} incidents
+    ${stt.state === "running" ? `<span class="bar" style="width:${pct}px"></span>` : ""} · ${esc(stt.model || "LLM disabled")}
+    ${stt.seconds_per_incident ? ` · ${stt.seconds_per_incident}s/incident` : ""} · NLI agreement ≥ ${stt.nli_agreement ?? ""}${stt.error ? ` <span class="bad">${esc(stt.error)}</span>` : ""}`;
+  const { body: w } = await api("/assurance/weaknesses");
+  $("#weakList").innerHTML = !w.weaknesses || !w.weaknesses.length ? "None so far." :
+    `<div style="font-size:12px">${w.total} · by clause: ${Object.entries(w.by_clause).map(([k, v]) => `${esc(k)} ${v}`).join(", ")}</div>
+     <table>${SUG_HEAD}${w.weaknesses.map((s) => sugRow({ ...s, state: "corroborated", weakness_candidate: true })).join("")}</table>`;
+  bindReview($("#weakList"));
+  const f = new FormData($("#sugForm")); const q = new URLSearchParams();
+  for (const k of ["state", "clause"]) if (f.get(k)) q.set(k, f.get(k).trim());
+  const { body } = await api("/llm/suggestions?" + q.toString());
+  $("#sugList").innerHTML = !body.suggestions || !body.suggestions.length ? "No suggestions yet." :
+    `<div style="font-size:12px">${body.total} shown · ${Object.entries(body.counts).map(([k, v]) => `${sst(k)} ${v}`).join(" ")}</div><table>${SUG_HEAD}${body.suggestions.map(sugRow).join("")}</table>`;
+  bindReview($("#sugList"));
+  clearTimeout(llmTimer);
+  if (stt.state === "running" && $("#incidents").classList.contains("active")) llmTimer = setTimeout(loadIncidents, 8000);
+}
+$("#sugForm").onsubmit = (e) => { e.preventDefault(); loadIncidents(); };
+$("#llmRun").onclick = async () => { await api("/llm/classify", { method: "POST" }); loadIncidents(); };
+
+// ---------------------------------------------------------------- Part B2: drafted bindings
+let draftTimer = null;
+async function loadDrafts() {
+  const sel = $("#draftPolicy");
+  if (!sel.options.length) {
+    const { body } = await api("/assurance/requirements");
+    const pols = [...new Map((body.requirements || []).map((q) => [q.policy.doc_id, q.policy])).values()];
+    sel.innerHTML = pols.map((p) => `<option value="${esc(p.doc_id)}">${esc(p.doc_id)} v${esc(p.version)}</option>`).join("");
+  }
+  const pol = sel.value; if (!pol) return;
+  $("#draftExport").href = `/api/drafts/bindings/${encodeURIComponent(pol)}/export.yaml`;
+  const { ok, body } = await api(`/drafts/bindings/${encodeURIComponent(pol)}`);
+  const job = body.job;
+  $("#draftStatus").innerHTML = !ok ? "No draft yet." : job && job.state !== "done" ? `${esc(job.state)}: ${esc(job.progress || "")} ${esc(job.error || "")}` :
+    `Drafted ${esc(body.created_at)} by ${esc(body.provenance.model)} · ${body.bindings.length} bindings, ${body.manual.length} left manual ·
+     ${body.provenance.calls} LLM calls, ${body.provenance.seconds}s`;
+  clearTimeout(draftTimer);
+  if (job && job.state === "running") draftTimer = setTimeout(loadDrafts, 5000);
+  if (!ok || !body.bindings) { $("#draftBody").innerHTML = ""; return; }
+  const c = body.comparison;
+  const comp = c ? `<div class="card"><h2>Leave-one-out comparison with the hand-written bindings</h2>
+     <p>${Object.entries(c.rates).map(([k, v]) => `${esc(k)} <b>${v}</b>`).join(" · ")} · dry-run verdict agreement <b>${c.verdict_agreement}</b> (${c.verdicts_compared} pairs)</p>
+     <table><tr><th>requirement</th><th>hand</th><th>drafted</th><th>template</th><th>fields</th><th>units</th><th>scope</th></tr>${c.rows.map((r) =>
+       `<tr><td>${esc(r.requirement)}</td><td>${esc(r.hand)}</td><td>${esc(r.drafted || "—")}</td>${["template", "fields", "units", "scope"].map((k) =>
+       `<td class="${r[k] ? "ok" : "bad"}">${r[k] ? "✓" : "✗"}</td>`).join("")}</tr>`).join("")}</table></div>` : "";
+  const std = `<div class="card"><h2>Standard-level settings (review before committing)</h2><pre>${esc(JSON.stringify(body.standard, null, 2))}</pre></div>`;
+  const cards = body.bindings.map((b) => {
+    const v = b.validation || {}, dr = b.dry_run || {};
+    const rev = b.review ? `<span class="chip ${b.review.decision === "accept" ? "ok" : "bad"}">${esc(b.review.decision)}ed</span>` : "";
+    return `<div class="card"><h2>${esc(b.binding.id)} ${v.ok ? '<span class="chip ok">valid</span>' : '<span class="chip bad">check</span>'} ${rev}
+        <span class="muted" style="font-weight:400">confidence ${esc(b.confidence || "")}</span></h2>
+      <div style="font-size:12px"><i>"${esc(b.text)}"</i> <span class="muted">(${esc(b.requirement)})</span></div>
+      <div class="muted" style="font-size:12px;margin:4px 0">${esc(b.rationale || "")}</div>
+      <pre>${esc(JSON.stringify(b.binding, null, 2))}</pre>
+      <div style="font-size:12px">dry run: ${Object.entries(dr.counts || {}).map(([k, n]) => `${st(k)} ${n}`).join(" ") || "no verdicts"}</div>
+      ${(v.problems || []).length ? `<div class="warn" style="font-size:12px">${v.problems.map(esc).join("<br>")}</div>` : ""}
+      <div style="margin-top:6px"><button data-bacc="${esc(b.binding.id)}">accept</button> <button data-brej="${esc(b.binding.id)}">reject</button></div></div>`;
+  }).join("");
+  const manual = body.manual.length ? `<div class="card"><h2>Left manual</h2>${body.manual.map((m) =>
+    `<div style="font-size:12px"><b>${esc(m.requirement)}</b> ${esc(m.text)} — <span class="muted">${esc(m.reason)}</span></div>`).join("")}</div>` : "";
+  $("#draftBody").innerHTML = comp + std + cards + manual;
+  $("#draftBody").querySelectorAll("[data-bacc],[data-brej]").forEach((x) => x.onclick = async () => {
+    const id = x.dataset.bacc || x.dataset.brej;
+    await api(`/drafts/bindings/${encodeURIComponent(pol)}/${encodeURIComponent(id)}/review`,
+      { method: "POST", body: JSON.stringify({ decision: x.dataset.bacc ? "accept" : "reject" }) });
+    loadDrafts();
+  });
+}
+$("#draftPolicy").onchange = loadDrafts;
+$("#draftForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData($("#draftForm"));
+  const r = await api(`/drafts/bindings?policy=${encodeURIComponent(f.get("policy"))}&compare=${f.get("compare") ? "true" : "false"}`, { method: "POST" });
+  if (!r.ok) $("#draftStatus").textContent = r.body.detail || "failed"; else loadDrafts();
+};
+</script>
+</body>
+</html>

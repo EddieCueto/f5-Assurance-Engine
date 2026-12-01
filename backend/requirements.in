@@ -1,0 +1,22 @@
+# Top-level dependencies. The resolved, fully pinned set lives in requirements.lock
+# (regenerate: see README "Pinning"). torch resolves from the PyTorch CPU index (no CUDA wheels).
+torch==2.5.1
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+python-multipart==0.0.19
+pyyaml==6.0.2
+jinja2==3.1.4
+charset-normalizer==3.4.0
+pdfplumber==0.11.4
+qdrant-client==1.12.1
+sentence-transformers==3.3.1
+transformers==4.46.3
+sentencepiece==0.2.0
+protobuf==5.29.1
+tiktoken==0.8.0
+scikit-learn==1.9.1
+scipy==1.17.1
+llama-cpp-python==0.3.36
+pytest==8.3.4
+httpx==0.28.1

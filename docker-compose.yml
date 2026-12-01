@@ -1,0 +1,141 @@
+# One command: docker compose up --build        Tests: docker compose run --rm tests
+# No .env required; every setting has a default (see .env.example). Runs offline, CPU-only, amd64 + arm64.
+name: f5
+
+x-engine-env: &engine-env
+  QDRANT_URL: http://qdrant:6333
+  STATE_DIR: /state
+  DATA_DIR: /data
+  AS_OF: ${AS_OF:-}
+  DATA_POLL_SECONDS: ${DATA_POLL_SECONDS:-30}
+  INTENSITY_MODEL: ${INTENSITY_MODEL:-on}
+  INTENSITY_CACHE: ${INTENSITY_CACHE:-off}
+  TORCH_THREADS: ${TORCH_THREADS:-}
+  INTENSITY_ENSEMBLE: ${INTENSITY_ENSEMBLE:-on}
+  ENSEMBLE_THRESHOLD: ${ENSEMBLE_THRESHOLD:-}
+  LLM_ENABLED: ${LLM_ENABLED:-on}
+  LLM_THREADS: ${LLM_THREADS:-}
+  LLM_AUTORUN: ${LLM_AUTORUN:-on}
+  LLM_MAX_INCIDENTS: ${LLM_MAX_INCIDENTS:-}
+  LLM_NLI_AGREEMENT: ${LLM_NLI_AGREEMENT:-}
+  LLM_AGREEMENT: ${LLM_AGREEMENT:-}
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    restart: unless-stopped
+    # No volume on purpose: the index is rebuilt from data/ on every start (never stale).
+    healthcheck:
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/6333"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  engine:
+    build: ./backend
+    image: f5-text-engine:latest
+    restart: unless-stopped
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    environment: *engine-env
+    volumes:
+      - ${DATA_DIR_HOST:-./data}:/data:ro
+      - engine_state:/state          # only human feedback labels and fine-tuned models persist
+    ports:
+      - "127.0.0.1:${ENGINE_PORT:-8000}:8000"
+    healthcheck:
+      # healthy only once the mounted dataset has been fully evaluated
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 45m
+      retries: 5
+
+  ui:
+    # Part C: React + Vite app (type-checked, component-tested and built in the image) served by a stdlib
+    # Python server that also serves the original page at /explorer/ and proxies /api/* to the engine.
+    build: ./frontend
+    image: f5-ui:latest
+    restart: unless-stopped
+    depends_on:
+      engine:
+        condition: service_healthy
+    environment:
+      ENGINE_URL: http://engine:8000
+      UI_PORT: "8080"
+    ports:
+      - "127.0.0.1:${UI_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  tests:
+    build: ./backend
+    image: f5-text-engine:latest
+    profiles: ["test"]
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]
+    depends_on:
+      engine:
+        condition: service_healthy
+      ui:
+        condition: service_healthy
+    environment:
+      <<: *engine-env
+      STATE_DIR: /tmp/test-state
+      ENGINE_URL: http://engine:8000
+      UI_URL: http://ui:8080
+    volumes:
+      - ${DATA_DIR_HOST:-./data}:/data:ro
+    healthcheck:
+      disable: true
+
+  benchmark:
+    # Random Forest vs neural intensity models + agreement-threshold sweep -> reports/intensity_benchmark.{md,json}
+    # docker compose run --rm benchmark            (add e.g. --quick --models rf,hgb)
+    build: ./backend
+    image: f5-text-engine:latest
+    profiles: ["benchmark"]
+    entrypoint: ["python", "scripts/benchmark_intensity.py"]
+    environment:
+      <<: *engine-env
+      STATE_DIR: /tmp/bench-state
+      REPORT_DIR: /reports
+    volumes:
+      - ${DATA_DIR_HOST:-./data}:/data:ro
+      - ./reports:/reports
+    healthcheck:
+      disable: true
+
+  evals:
+    # LLM eval set (Part B incident -> clause, adversarial / malformed input, B2 drafted bindings) on the frozen
+    # original dataset -> evals/results/latest.{md,json}.   docker compose run --rm evals [--quick | --only adversarial]
+    build: ./backend
+    image: f5-text-engine:latest
+    profiles: ["evals"]
+    entrypoint: ["python", "/evals/run.py"]
+    environment:
+      <<: *engine-env
+      STATE_DIR: /tmp/eval-state
+      LLM_AUTORUN: "off"
+    volumes:
+      - ./evals:/evals
+    healthcheck:
+      disable: true
+
+  lint:
+    # Python lint + format check (config: pyproject.toml). The UI is type-checked and tested in its image build.
+    #   docker compose run --rm lint
+    image: ghcr.io/astral-sh/ruff:0.8.4-alpine@sha256:a3061adcbb2aa208370221651bbbbf1e7828fd2169cbf1fa4ba0189fa1906b34
+    profiles: ["lint"]
+    working_dir: /io
+    entrypoint: ["sh", "-c", "ruff check --no-cache . && ruff format --no-cache --check ."]
+    volumes:
+      - .:/io:ro
+
+volumes:
+  engine_state:

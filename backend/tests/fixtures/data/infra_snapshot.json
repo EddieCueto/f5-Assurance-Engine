@@ -1,0 +1,1226 @@
+{
+  "snapshot_taken_at": "2026-11-01T06:00:00Z",
+  "source": "cmdb-export+cloud-inventory v3.2",
+  "services": [
+    {
+      "service_id": "SVC-001",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 4,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-09-04"
+      },
+      "tls_certs": [
+        {
+          "domain": "api-edge.meridian-fs.example",
+          "expires_at": "2027-11-05"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": "core-banking-primary",
+      "last_change_at": "2026-10-16"
+    },
+    {
+      "service_id": "SVC-002",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 3,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-09-06"
+      },
+      "tls_certs": [
+        {
+          "domain": "replication-hub.meridian-fs.example",
+          "expires_at": "2027-07-12"
+        }
+      ],
+      "dependencies": [
+        "SVC-001",
+        "SVC-018",
+        "SVC-028"
+      ],
+      "oncall_rotation": "customer-primary",
+      "last_change_at": "2026-09-02"
+    },
+    {
+      "service_id": "SVC-003",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-08-25"
+      },
+      "tls_certs": [
+        {
+          "domain": "payments-gateway.meridian-fs.example",
+          "expires_at": "2027-09-17"
+        }
+      ],
+      "dependencies": [
+        "SVC-023"
+      ],
+      "oncall_rotation": "payments-primary",
+      "last_change_at": "2026-09-08"
+    },
+    {
+      "service_id": "SVC-004",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 4,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 2,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-09-03"
+      },
+      "tls_certs": [
+        {
+          "domain": "account-service.meridian-fs.example",
+          "expires_at": "2027-07-14"
+        }
+      ],
+      "dependencies": [
+        "SVC-013"
+      ],
+      "oncall_rotation": "payments-primary",
+      "last_change_at": "2026-09-04"
+    },
+    {
+      "service_id": "SVC-005",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 2,
+          "autoscaling": true
+        },
+        {
+          "cloud": "aws",
+          "region": "eu-central-1",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-10-09"
+      },
+      "tls_certs": [
+        {
+          "domain": "settlement-engine.meridian-fs.example",
+          "expires_at": "2027-02-23"
+        }
+      ],
+      "dependencies": [
+        "SVC-001"
+      ],
+      "oncall_rotation": "core-banking-primary",
+      "last_change_at": "2026-10-26"
+    },
+    {
+      "service_id": "SVC-006",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 2,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 2,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-10-27"
+      },
+      "tls_certs": [
+        {
+          "domain": "card-tokenizer.meridian-fs.example",
+          "expires_at": "2027-01-26"
+        }
+      ],
+      "dependencies": [
+        "SVC-001",
+        "SVC-014"
+      ],
+      "oncall_rotation": "risk-primary",
+      "last_change_at": "2026-11-01"
+    },
+    {
+      "service_id": "SVC-007",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 3,
+          "autoscaling": true
+        },
+        {
+          "cloud": "aws",
+          "region": "eu-central-1",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-09-05"
+      },
+      "tls_certs": [
+        {
+          "domain": "ledger-core.meridian-fs.example",
+          "expires_at": "2027-10-14"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": "corporate-it-primary",
+      "last_change_at": "2026-09-09"
+    },
+    {
+      "service_id": "SVC-008",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 4,
+          "autoscaling": true
+        },
+        {
+          "cloud": "aws",
+          "region": "eu-central-1",
+          "replicas": 2,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-09-10"
+      },
+      "tls_certs": [
+        {
+          "domain": "kyc-checker.meridian-fs.example",
+          "expires_at": "2027-07-09"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": "core-banking-primary",
+      "last_change_at": "2026-10-28"
+    },
+    {
+      "service_id": "SVC-009",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 4,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 4,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-09-25"
+      },
+      "tls_certs": [
+        {
+          "domain": "oncall-paging.meridian-fs.example",
+          "expires_at": "2027-09-30"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": null,
+      "last_change_at": "2026-09-06"
+    },
+    {
+      "service_id": "SVC-010",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 4,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 2,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-10-06"
+      },
+      "tls_certs": [
+        {
+          "domain": "statement-render.meridian-fs.example",
+          "expires_at": "2026-12-23"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": "payments-primary",
+      "last_change_at": "2026-10-20"
+    },
+    {
+      "service_id": "SVC-011",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 3,
+          "autoscaling": true
+        },
+        {
+          "cloud": "aws",
+          "region": "eu-central-1",
+          "replicas": 2,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-10-24"
+      },
+      "tls_certs": [
+        {
+          "domain": "customer-auth.meridian-fs.example",
+          "expires_at": "2027-11-08"
+        }
+      ],
+      "dependencies": [
+        "SVC-007",
+        "SVC-014",
+        "SVC-029"
+      ],
+      "oncall_rotation": "risk-primary",
+      "last_change_at": "2026-10-16"
+    },
+    {
+      "service_id": "SVC-012",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-10-07"
+      },
+      "tls_certs": [
+        {
+          "domain": "fx-rates.meridian-fs.example",
+          "expires_at": "2027-02-03"
+        }
+      ],
+      "dependencies": [
+        "SVC-007"
+      ],
+      "oncall_rotation": "core-banking-primary",
+      "last_change_at": "2026-10-07"
+    },
+    {
+      "service_id": "SVC-013",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 4,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-09-29"
+      },
+      "tls_certs": [
+        {
+          "domain": "limits-service.meridian-fs.example",
+          "expires_at": "2027-10-15"
+        }
+      ],
+      "dependencies": [
+        "SVC-040"
+      ],
+      "oncall_rotation": "core-banking-primary",
+      "last_change_at": "2026-09-13"
+    },
+    {
+      "service_id": "SVC-014",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 2,
+          "autoscaling": true
+        },
+        {
+          "cloud": "aws",
+          "region": "eu-central-1",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-09-27"
+      },
+      "tls_certs": [
+        {
+          "domain": "fraud-scoring.meridian-fs.example",
+          "expires_at": "2027-11-11"
+        }
+      ],
+      "dependencies": [
+        "SVC-005",
+        "SVC-006"
+      ],
+      "oncall_rotation": "core-banking-primary",
+      "last_change_at": "2026-10-23"
+    },
+    {
+      "service_id": "SVC-015",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 3,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 2,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-08-19"
+      },
+      "tls_certs": [
+        {
+          "domain": "loyalty-points.meridian-fs.example",
+          "expires_at": "2027-03-28"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": "payments-primary",
+      "last_change_at": "2026-09-16"
+    },
+    {
+      "service_id": "SVC-016",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-10-05"
+      },
+      "tls_certs": [
+        {
+          "domain": "case-mgmt.meridian-fs.example",
+          "expires_at": "2027-01-04"
+        }
+      ],
+      "dependencies": [
+        "SVC-002",
+        "SVC-018",
+        "SVC-020"
+      ],
+      "oncall_rotation": null,
+      "last_change_at": "2026-09-28"
+    },
+    {
+      "service_id": "SVC-017",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 4,
+          "autoscaling": true
+        },
+        {
+          "cloud": "aws",
+          "region": "eu-central-1",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-10-09"
+      },
+      "tls_certs": [
+        {
+          "domain": "chargeback-svc.meridian-fs.example",
+          "expires_at": "2027-06-01"
+        }
+      ],
+      "dependencies": [
+        "SVC-003",
+        "SVC-013",
+        "SVC-018"
+      ],
+      "oncall_rotation": "customer-primary",
+      "last_change_at": "2026-10-23"
+    },
+    {
+      "service_id": "SVC-018",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 2,
+          "autoscaling": true
+        },
+        {
+          "cloud": "aws",
+          "region": "eu-central-1",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-10-16"
+      },
+      "tls_certs": [
+        {
+          "domain": "consent-store.meridian-fs.example",
+          "expires_at": "2027-10-12"
+        }
+      ],
+      "dependencies": [
+        "SVC-002",
+        "SVC-005",
+        "SVC-014"
+      ],
+      "oncall_rotation": "risk-primary",
+      "last_change_at": "2026-10-02"
+    },
+    {
+      "service_id": "SVC-019",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 3,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-10-02"
+      },
+      "tls_certs": [
+        {
+          "domain": "partner-api.meridian-fs.example",
+          "expires_at": "2027-06-27"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": "payments-primary",
+      "last_change_at": "2026-09-17"
+    },
+    {
+      "service_id": "SVC-020",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 2,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-06-12"
+      },
+      "tls_certs": [
+        {
+          "domain": "audit-log-store.meridian-fs.example",
+          "expires_at": "2027-10-01"
+        }
+      ],
+      "dependencies": [
+        "SVC-017"
+      ],
+      "oncall_rotation": "risk-primary",
+      "last_change_at": "2026-09-29"
+    },
+    {
+      "service_id": "SVC-021",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-08-31"
+      },
+      "tls_certs": [
+        {
+          "domain": "reporting-mart.meridian-fs.example",
+          "expires_at": "2027-02-11"
+        }
+      ],
+      "dependencies": [
+        "SVC-016"
+      ],
+      "oncall_rotation": "data-primary",
+      "last_change_at": "2026-09-23"
+    },
+    {
+      "service_id": "SVC-022",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 4,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-08-26"
+      },
+      "tls_certs": [
+        {
+          "domain": "event-bus.meridian-fs.example",
+          "expires_at": "2027-01-22"
+        }
+      ],
+      "dependencies": [
+        "SVC-035"
+      ],
+      "oncall_rotation": "identity-primary",
+      "last_change_at": "2026-11-01"
+    },
+    {
+      "service_id": "SVC-023",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 3,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-08-16"
+      },
+      "tls_certs": [
+        {
+          "domain": "doc-vault.meridian-fs.example",
+          "expires_at": "2027-01-24"
+        }
+      ],
+      "dependencies": [
+        "SVC-002",
+        "SVC-012"
+      ],
+      "oncall_rotation": "core-banking-primary",
+      "last_change_at": "2026-09-03"
+    },
+    {
+      "service_id": "SVC-024",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-10-17"
+      },
+      "tls_certs": [
+        {
+          "domain": "crm-sync.meridian-fs.example",
+          "expires_at": "2027-11-10"
+        }
+      ],
+      "dependencies": [
+        "SVC-009",
+        "SVC-014",
+        "SVC-023"
+      ],
+      "oncall_rotation": "risk-primary",
+      "last_change_at": "2026-09-21"
+    },
+    {
+      "service_id": "SVC-025",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-09-23"
+      },
+      "tls_certs": [
+        {
+          "domain": "pricing-engine.meridian-fs.example",
+          "expires_at": "2027-06-09"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": "platform-primary",
+      "last_change_at": "2026-10-10"
+    },
+    {
+      "service_id": "SVC-026",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-09-23"
+      },
+      "tls_certs": [
+        {
+          "domain": "search-index.meridian-fs.example",
+          "expires_at": "2027-08-06"
+        }
+      ],
+      "dependencies": [
+        "SVC-004"
+      ],
+      "oncall_rotation": "platform-primary",
+      "last_change_at": "2026-09-12"
+    },
+    {
+      "service_id": "SVC-027",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-08-14"
+      },
+      "tls_certs": [
+        {
+          "domain": "feature-flags.meridian-fs.example",
+          "expires_at": "2027-08-02"
+        }
+      ],
+      "dependencies": [
+        "SVC-014"
+      ],
+      "oncall_rotation": "identity-primary",
+      "last_change_at": "2026-09-03"
+    },
+    {
+      "service_id": "SVC-028",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 2,
+          "autoscaling": true
+        },
+        {
+          "cloud": "azure",
+          "region": "westeurope",
+          "replicas": 3,
+          "autoscaling": true
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 12,
+        "encrypted": true,
+        "last_restore_test": "2026-08-15"
+      },
+      "tls_certs": [
+        {
+          "domain": "secrets-broker.meridian-fs.example",
+          "expires_at": "2027-05-11"
+        }
+      ],
+      "dependencies": [
+        "SVC-012",
+        "SVC-023"
+      ],
+      "oncall_rotation": "data-primary",
+      "last_change_at": "2026-10-29"
+    },
+    {
+      "service_id": "SVC-029",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 1,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": false,
+        "frequency_hours": 168,
+        "encrypted": true,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "notification-batch.meridian-fs.example",
+          "expires_at": "2027-09-24"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": null,
+      "last_change_at": "2026-10-08"
+    },
+    {
+      "service_id": "SVC-030",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": false,
+        "frequency_hours": 168,
+        "encrypted": false,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "marketing-cms.meridian-fs.example",
+          "expires_at": "2027-02-07"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": null,
+      "last_change_at": "2026-10-19"
+    },
+    {
+      "service_id": "SVC-031",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 1,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 168,
+        "encrypted": false,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "public-website.meridian-fs.example",
+          "expires_at": "2026-11-18"
+        }
+      ],
+      "dependencies": [
+        "SVC-039"
+      ],
+      "oncall_rotation": null,
+      "last_change_at": "2026-09-23"
+    },
+    {
+      "service_id": "SVC-032",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": true,
+        "last_restore_test": "2026-09-21"
+      },
+      "tls_certs": [
+        {
+          "domain": "sanctions-screen.meridian-fs.example",
+          "expires_at": "2027-02-11"
+        }
+      ],
+      "dependencies": [
+        "SVC-003",
+        "SVC-033"
+      ],
+      "oncall_rotation": "payments-primary",
+      "last_change_at": "2026-10-03"
+    },
+    {
+      "service_id": "SVC-033",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 4,
+        "encrypted": false,
+        "last_restore_test": "2026-09-06"
+      },
+      "tls_certs": [
+        {
+          "domain": "data-lake-ingest.meridian-fs.example",
+          "expires_at": "2027-03-15"
+        }
+      ],
+      "dependencies": [
+        "SVC-005",
+        "SVC-024"
+      ],
+      "oncall_rotation": "data-primary",
+      "last_change_at": "2026-10-14"
+    },
+    {
+      "service_id": "SVC-034",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 168,
+        "encrypted": false,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "ml-feature-store.meridian-fs.example",
+          "expires_at": "2027-05-21"
+        }
+      ],
+      "dependencies": [
+        "SVC-006",
+        "SVC-035"
+      ],
+      "oncall_rotation": null,
+      "last_change_at": "2026-09-29"
+    },
+    {
+      "service_id": "SVC-035",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 4,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 24,
+        "encrypted": true,
+        "last_restore_test": "2026-10-27"
+      },
+      "tls_certs": [
+        {
+          "domain": "billing-export.meridian-fs.example",
+          "expires_at": "2027-03-31"
+        }
+      ],
+      "dependencies": [
+        "SVC-009",
+        "SVC-022",
+        "SVC-033"
+      ],
+      "oncall_rotation": "identity-primary",
+      "last_change_at": "2026-10-12"
+    },
+    {
+      "service_id": "SVC-037",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 1,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 168,
+        "encrypted": false,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "hr-portal.meridian-fs.example",
+          "expires_at": "2027-07-13"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": null,
+      "last_change_at": "2026-10-14"
+    },
+    {
+      "service_id": "SVC-038",
+      "deployments": [
+        {
+          "cloud": "azure",
+          "region": "northeurope",
+          "replicas": 1,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": false,
+        "frequency_hours": 168,
+        "encrypted": true,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "status-page.meridian-fs.example",
+          "expires_at": "2027-05-24"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": null,
+      "last_change_at": "2026-10-27"
+    },
+    {
+      "service_id": "SVC-039",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 2,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 168,
+        "encrypted": true,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "analytics-sandbox.meridian-fs.example",
+          "expires_at": "2027-08-18"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": null,
+      "last_change_at": "2026-09-27"
+    },
+    {
+      "service_id": "SVC-040",
+      "deployments": [
+        {
+          "cloud": "aws",
+          "region": "eu-west-1",
+          "replicas": 1,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": true,
+        "frequency_hours": 168,
+        "encrypted": false,
+        "last_restore_test": null
+      },
+      "tls_certs": [
+        {
+          "domain": "dev-portal.meridian-fs.example",
+          "expires_at": "2027-04-21"
+        }
+      ],
+      "dependencies": [],
+      "oncall_rotation": null,
+      "last_change_at": "2026-10-02"
+    },
+    {
+      "service_id": "svc-041",
+      "deployments": [
+        {
+          "cloud": "gcp",
+          "region": "europe-west1",
+          "replicas": 1,
+          "autoscaling": false
+        }
+      ],
+      "backups": {
+        "enabled": false,
+        "frequency_hours": null,
+        "encrypted": false,
+        "last_restore_test": null
+      },
+      "tls_certs": [],
+      "dependencies": [
+        "SVC-034"
+      ],
+      "oncall_rotation": null,
+      "last_change_at": "2026-10-29",
+      "tags": {
+        "name": "shadow-ml-scorer",
+        "env": "prod"
+      }
+    }
+  ]
+}

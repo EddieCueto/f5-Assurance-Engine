@@ -1,0 +1,257 @@
+# Text engine configuration.
+#
+# `defaults` apply to every file; each `sources` entry is matched by file-name glob (`match`) and
+# deep-merged over the defaults. A file with no entry is still ingested with auto-detection:
+#   * *_id columns -> identifiers, date-like columns -> dates, numeric columns -> numbers,
+#   * comma-joined token cells -> lists, generic "key: value" text rendering.
+#
+# Preprocessing never drops or silently fixes data: raw values are kept, normalised values sit next to
+# them and every change/anomaly is recorded as a data-quality (DQ) flag.
+
+defaults:
+  null_tokens: ["", "null", "none", "n/a", "na", "nan", "-", "--"]
+  id_pattern: "^[A-Za-z]{1,10}(-[A-Za-z]{1,10})*-\\d+$"   # SVC-001 / INC-0010 / RS-4 / CT-BKP-01
+  auto_detect: true
+  dates:
+    # Tried in order. Slash/dot/dash day-month formats are disambiguated per column (see preprocess/dates.py).
+    formats: ["iso", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y/%m/%d", "%d %b %Y", "%d %B %Y"]
+    dayfirst: null            # null = infer per column; true/false = force
+    corroborate: true         # use ISO dates embedded in other fields of the same row to confirm readings
+  list_separator: ","
+  numeric_min_ratio: 0.95     # a column is numeric if >= 95% of non-null values parse as numbers
+  outliers:
+    mad_z: 8.0                # robust z-score threshold for per-series statistical outliers
+  text:
+    template: null            # Jinja2 template; null -> generic rendering
+  intensity:
+    base: 0.2
+    model_weight: 0.35
+    rules_weight: 0.65
+    dq_warn_boost: 0.05
+    # Minimum rule score for records carrying these DQ flags (missing/contradictory data is itself a signal).
+    flag_scores:
+      missing_period: 0.6
+      registry_entry_missing_from_source: 0.65
+      orphan_ref: 0.6
+      result_contradicts_targets: 0.85
+      missing_required: 0.6
+      suspected_scale_error: 0.45
+      out_of_range: 0.45
+      date_conflicts_with_reference: 0.5
+      duplicate_key: 0.5
+    rules: []
+
+# Cross-source entity registry: which source defines which entity type (used for referential integrity
+# and to enrich text with names/tiers).
+registries:
+  service:
+    source: "services.csv"
+    key: service_id
+    fields: [name, tier, owner_team, data_classification, rto_minutes_target, rpo_minutes_target]
+
+sources:
+  - match: "services.csv"
+    record_type: service
+    id_field: service_id
+    entity_fields: {service_id: service}
+    list_fields: [regions_declared]
+    int_fields: [rto_minutes_target, rpo_minutes_target]
+    required: [service_id, name, tier, owner_team]
+    enums:
+      tier: [T1, T2, T3]
+      data_classification: [Public, Internal, Confidential, Restricted]
+    derived:
+      - {type: count, name: region_count_declared, field: regions_declared}
+    text:
+      template: >-
+        Service {{v.service_id}} "{{v.name}}" is a {{v.tier}} {{v.lifecycle}} service owned by
+        {{ v.owner_team or "NO OWNING TEAM (missing)" }}, hosted on {{v.cloud}} in declared regions
+        {{ v.regions_declared | join(", ") }}. RTO target {{v.rto_minutes_target}} min, RPO target
+        {{v.rpo_minutes_target}} min. Data classification: {{v.data_classification}}.
+    intensity:
+      rules:
+        - {if: {field: tier, eq: T1}, score: 0.55}
+        - {if: {field: tier, eq: T2}, score: 0.4}
+        - {if: {field: data_classification, in: [Restricted, Confidential]}, boost: 0.1}
+        - {if: {field: owner_team, is_null: true}, boost: 0.25}
+
+  - match: "incidents.csv"
+    record_type: incident
+    id_field: incident_id
+    entity_fields: {service_id: service}
+    event_time: opened_at
+    int_fields: [duration_minutes]
+    enums:
+      severity: [SEV1, SEV2, SEV3, SEV4]
+    foreign_keys:
+      - {field: service_id, registry: service}
+    text:
+      template: >-
+        Incident {{v.incident_id}} ({{v.severity}}) on {{ r.service.name or "UNREGISTERED service" }}
+        ({{v.service_id}}{% if r.service.tier %}, {{r.service.tier}}{% endif %}) opened {{t.event_time}},
+        lasted {{v.duration_minutes}} minutes. {{v.summary}} Root cause category:
+        {{ v.root_cause_category or "not recorded" }}.
+    intensity:
+      model_weight: 0.45
+      rules_weight: 0.55
+      rules:
+        - {if: {field: severity, eq: SEV1}, score: 1.0}
+        - {if: {field: severity, eq: SEV2}, score: 0.75}
+        - {if: {field: severity, eq: SEV3}, score: 0.45}
+        - {if: {field: severity, eq: SEV4}, score: 0.25}
+        - {if: {field: service.tier, eq: T1}, boost: 0.1}
+        - {if: {field: duration_minutes, gt: 120}, boost: 0.1}
+
+  - match: "dr_tests.csv"
+    record_type: dr_test
+    id_field: test_id
+    entity_fields: {service_id: service}
+    event_time: test_date
+    int_fields: [achieved_rto_minutes, achieved_rpo_minutes]
+    upper_fields: [result]
+    enums:
+      result: [PASS, FAIL]
+      scenario: [az-loss, db-restore, dependency-outage, region-failover]
+    foreign_keys:
+      - {field: service_id, registry: service}
+    derived:
+      - {type: compare, name: within_rto_target, left: achieved_rto_minutes, op: "<=", right: service.rto_minutes_target}
+      - {type: compare, name: within_rpo_target, left: achieved_rpo_minutes, op: "<=", right: service.rpo_minutes_target}
+      - {type: contradiction, name: result_contradicts_targets, field: result, equals: PASS,
+         requires_all: [within_rto_target, within_rpo_target]}
+    text:
+      template: >-
+        DR test {{v.test_id}} ({{v.scenario}}) for {{ r.service.name or "UNREGISTERED service" }}
+        ({{v.service_id}}{% if r.service.tier %}, {{r.service.tier}}{% endif %}) on {{t.event_time}}: recorded
+        result {{v.result}}. Achieved RTO {{v.achieved_rto_minutes}} min (target
+        {{ r.service.rto_minutes_target or "unknown" }}), achieved RPO {{v.achieved_rpo_minutes}} min (target
+        {{ r.service.rpo_minutes_target or "unknown" }}).
+        {% if d.within_rto_target is false or d.within_rpo_target is false %}Targets NOT met.{% elif d.within_rto_target %}Targets met.{% endif %}
+        Evidence: {{ v.evidence_ref or "no evidence reference recorded" }}.
+    intensity:
+      rules:
+        - {if: {field: result, eq: FAIL}, score: 0.85}
+        - {if: {field: result_contradicts_targets, eq: true}, score: 0.9}
+        - {if: {field: within_rto_target, eq: false}, score: 0.7}
+        - {if: {field: within_rpo_target, eq: false}, score: 0.7}
+        - {if: {field: evidence_ref, is_null: true}, boost: 0.1}
+        - {if: {field: service.tier, eq: T1}, boost: 0.1}
+
+  - match: "exceptions.csv"
+    record_type: exception
+    id_field: exception_id
+    entity_fields: {service_id: service, clause: clause}
+    valid_from: approved_on
+    valid_to: expires_on
+    event_time: approved_on
+    foreign_keys:
+      - {field: service_id, registry: service}
+    derived:
+      - {type: not_null, name: has_approver, field: approved_by}
+      - {type: date_before_as_of, name: is_expired, field: expires_on}
+      - {type: days_until, name: days_to_expiry, field: expires_on}
+      - {type: regex, name: pending_marker, field: rationale, pattern: "(?i)(\\((pending|awaiting)[^)]*\\)|^\\s*(requested|draft)\\b|(pending|awaiting) approval|not yet approved)"}
+      - {type: order, name: approval_before_expiry, before: approved_on, after: expires_on}
+    text:
+      template: >-
+        Exception {{v.exception_id}} for clause {{v.clause}} on {{ r.service.name or "UNREGISTERED service" }}
+        ({{v.service_id}}). Approved by {{ v.approved_by or "NO APPROVER RECORDED" }} on
+        {{ t.valid_from or "no approval date recorded" }}, expires {{t.valid_to}}
+        {%- if d.is_expired %} (EXPIRED){% endif %}. Rationale: {{v.rationale}}
+        {%- if d.pending_marker %} (rationale indicates it is not yet approved){% endif %}
+    intensity:
+      rules:
+        - {if: {field: has_approver, eq: false}, score: 0.8}
+        - {if: {field: is_expired, eq: true}, score: 0.75}
+        - {if: {field: pending_marker, eq: true}, score: 0.7}
+        - {if: {field: days_to_expiry, lt: 45}, boost: 0.15}
+        - {else_score: 0.45}
+
+  - match: "control_telemetry.csv"
+    record_type: control_measurement
+    entity_fields: {service_id: service, control_id: control}
+    event_time: week_ending
+    foreign_keys:
+      - {field: service_id, registry: service}
+    # Mixed-type `value` column, typed by `unit`.
+    typed_value:
+      value_field: value
+      unit_field: unit
+      units:
+        pct_success:     {type: float, min: 0, max: 100}
+        pct_compliant:   {type: float, min: 0, max: 100}
+        p95_lag_seconds: {type: float, min: 0}
+        health_check:    {type: enum, values: [pass, fail]}
+      default_pct: {type: float, min: 0, max: 100}   # any unit starting with pct_
+    series:
+      keys: [service_id, control_id]
+      period_field: week_ending
+      freq_days: 7
+    # Threshold facts -> breach flags + consecutive-run lengths. The thresholds are read from the policy in
+    # force (its controls table: `key_column` row -> threshold column), never typed here, so a changed PDF
+    # changes the facts. Facts, not verdicts: verdicts per requirement come from app/assurance (requirements.yaml).
+    thresholds_from_policy:
+      key_column: Control        # policy-table column holding the control id
+      record_key: control_id     # record field matched against it
+    text:
+      template: >-
+        Control {{v.control_id}} for {{ r.service.name or "UNREGISTERED service" }} ({{v.service_id}}
+        {%- if r.service.tier %}, {{r.service.tier}}{% endif %}) week ending {{t.event_time}}:
+        {% if v.value_num is not none %}{{v.value_num}}{% else %}{{v.value_cat}}{% endif %} {{v.unit}}
+        {%- if d.threshold %} (threshold {{d.threshold}}: {{ "BREACH" if d.breach else ("UNDETERMINED, invalid value" if d.breach is none else "met") }}
+        {%- if d.breach %}, {{d.consecutive_breaches}} consecutive week(s) in breach{% endif %}){% endif %}.
+    intensity:
+      rules:
+        - {if: {field: breach, eq: true}, score: 0.6}
+        - {if: {field: consecutive_breaches, ge: 2}, score: 0.85}
+        - {else_score: 0.1}
+
+  - match: "infra_snapshot.json"
+    record_type: infra_service
+    record_path: services
+    id_field: service_id
+    entity_fields: {service_id: service, dependencies: depends_on}
+    observed_at: snapshot_taken_at          # context field supplying the observation time
+    foreign_keys:
+      - {field: service_id, registry: service}
+      - {field: dependencies, registry: service}
+    not_applicable:                          # nulls that are legitimate given another field
+      backups.frequency_hours: {field: backups.enabled, eq: false}
+      backups.last_restore_test: {field: backups.enabled, eq: false}
+    reverse_coverage:                        # registry entries that are expected to appear in this source
+      - {field: service_id, registry: service}
+    derived:
+      - {type: child_agg, name: regions_running, child: deployments, field: region, fn: unique}
+      - {type: child_agg, name: min_replicas_per_region, child: deployments, field: replicas, fn: min}
+      - {type: child_agg, name: total_replicas, child: deployments, field: replicas, fn: sum}
+      - {type: child_agg, name: min_days_to_cert_expiry, child: tls_certs, field: expires_at, fn: min_days_from_observed}
+    text:
+      template: >-
+        Infrastructure snapshot ({{t.observed_at}}) for {{ r.service.name or (v["tags.name"] ~ " (UNREGISTERED)" if v["tags.name"] else "UNREGISTERED service") }}
+        ({{v.service_id}}{% if r.service.tier %}, {{r.service.tier}}{% endif %}): running in
+        {{ d.regions_running | join(", ") if d.regions_running else "no regions" }} with minimum
+        {{ d.min_replicas_per_region }} replica(s) per region. Backups {{ "enabled" if v["backups.enabled"] else "DISABLED" }},
+        {{ "encrypted" if v["backups.encrypted"] else "NOT encrypted" }}, every
+        {{ v["backups.frequency_hours"] if v["backups.frequency_hours"] is not none else "unknown" }} h, last restore test
+        {{ v["backups.last_restore_test"] or "never recorded" }}. On-call rotation:
+        {{ v.oncall_rotation or "NONE" }}. Dependencies: {{ v.dependencies | join(", ") if v.dependencies else "none" }}.
+        {% if d.min_days_to_cert_expiry is not none %}Nearest TLS certificate expiry in {{d.min_days_to_cert_expiry}} days.{% endif %}
+        Last change {{ v.last_change_at }}.
+    intensity:
+      rules:
+        - {if: {field: backups.enabled, eq: false}, boost: 0.15}
+        - {if: {field: backups.encrypted, eq: false}, boost: 0.1}
+        - {if: {field: oncall_rotation, is_null: true}, boost: 0.15}
+        - {if: {field: min_days_to_cert_expiry, lt: 30}, score: 0.8}
+        - {if: {field: service.tier, eq: T1}, boost: 0.1}
+        - {else_score: 0.3}
+
+  - match: "*.pdf"
+    pdf:
+      x_tolerance: 1.5
+      # heading_patterns: [...]          # override clause heading regexes per standard if needed
+    intensity:
+      rules:
+        - {if: {field: obligation_strength, ge: 2}, score: 0.7}
+        - {if: {field: obligation_strength, eq: 1}, score: 0.5}
+        - {else_score: 0.35}

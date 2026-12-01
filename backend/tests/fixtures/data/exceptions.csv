@@ -1,0 +1,7 @@
+exception_id,service_id,clause,approved_by,approved_on,expires_on,rationale
+EXC-001,SVC-026,RS-4,CISO delegate,2026-02-10,2027-02-10,Search index is rebuildable from source; backups not required.
+EXC-002,SVC-011,RS-5,Head of Resilience,2026-03-01,2026-09-30,OTP dependency on notification-batch to be re-platformed by Q3.
+EXC-003,SVC-009,RS-4,Head of Resilience,2026-05-20,2027-05-20,Rendering service holds transient data only.
+EXC-004,SVC-012,RS-2,Head of Resilience,2026-08-15,2027-03-31,Single-region pending vendor support for second region; compensating control: warm standby image.
+EXC-005,SVC-099,RS-2,Head of Resilience,2025-11-01,2026-12-31,Legacy decommission in progress.
+EXC-006,SVC-031,RS-6,,,2027-01-31,Requested: cert rotation tied to partner cut-over. (Pending approval)

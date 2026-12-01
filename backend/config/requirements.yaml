@@ -1,0 +1,165 @@
+# Requirement bindings: which generic check (app/assurance/checks.py) tests which requirement of a standard.
+#
+# * Requirements come from the policy PDF in force (app/assurance/catalogue.py); a binding finds its requirement by
+#   clause + a phrase of the sentence (`match`), so it survives renumbering.
+# * NO NUMBERS ARE TYPED HERE. `from_policy` points at a threshold extracted from the requirement's own sentence
+#   (or table row), with the sentence kept as provenance. If the PDF changes (6 -> 3 months), the check changes.
+#   If the value or the sentence disappears, the requirement becomes `unresolved` (never a silent fallback).
+# * Scope defaults to what is parsed from the sentence (tiers, data classifications). `scope:` overrides it and
+#   must carry an `interpretation:` that the auditor sees next to every verdict.
+# * `cites`: other sentences (definitions/conditions) that this check applies, e.g. what counts as a successful
+#   DR test. They are shown as part of each verdict's basis.
+
+standards:
+  - policy: ORS-STD-001
+    entities:                     # what the standard's requirements are about
+      record_type: service
+      key: service_id
+      tier_field: tier
+      tier_order: [T1, T2, T3]    # most critical first
+      in_scope: {field: lifecycle, eq: production}   # policy "Applies to: all production technology services"
+    evidence_key: service_id      # field linking evidence records to an entity
+    series_period_start: policy_effective   # weekly controls are assessed from the policy's effective date to as_of
+
+    exceptions:                   # RS-8 validity rules, applied to every verdict
+      clause: RS-8
+      record_type: exception
+      id_field: exception_id
+      entity_field: service_id
+      clause_field: clause
+      approver_field: approved_by
+      approved_on_field: approved_on
+      expires_field: expires_on
+      pending_field: derived.pending_marker
+      applies_to: [non_compliant, observation, insufficient_evidence]
+
+    # Severity of a verdict = the service's tier, shifted by the clause's impact and by the status.
+    #   Why tier first: the standard itself is tiered (T1 = most critical), so the same gap matters more on T1.
+    #   Why RS-2/3/4 shift up: they decide whether a service can be recovered at all (redundancy, DR, backups);
+    #   a gap there turns an outage into data loss or a long outage.
+    #   Why unregistered = high: its criticality is unknown and nobody owns it (RS-1), so assume the worst.
+    #   insufficient_evidence is one level lower than a confirmed gap; observation two levels lower.
+    #   Excepted, compliant and not applicable verdicts have no severity (the underlying one is kept for excepted).
+    severity:
+      levels: [critical, high, medium, low]
+      base_by_tier: {T1: high, T2: medium, T3: low, unregistered: high}
+      clause_shift: {RS-2: -1, RS-3: -1, RS-4: -1}
+      status_shift: {non_compliant: 0, insufficient_evidence: 1, observation: 2}
+
+    by_design:                    # requirements the engine itself satisfies
+      - match: {clause: RS-9, contains: "traceable to the source record"}
+        note: "Every verdict lists the evidence documents (with source_ref) it was derived from."
+
+    bindings:
+      - id: RS-1.registered
+        match: {clause: RS-1, contains: "must be registered"}
+        check: registered
+        params: {running_record_type: infra_service, required_fields: [tier, owner_team]}
+        scope: {all: true}
+        interpretation: "Every production service and every running workload; the tiers in the sentence are the allowed values, not a scope."
+        cites: [{clause: RS-1, contains: "running but not registered"}]
+
+      - id: RS-2.regions
+        match: {clause: RS-2, contains: "at least two regions"}
+        check: record_value
+        params: {record_type: infra_service, field: derived.regions_running, transform: count,
+                 threshold: {from_policy: {unit: region}}}
+        cites: [{clause: RS-2, contains: "running configuration"}]
+
+      - id: RS-2.replicas_per_region
+        match: {clause: RS-2, contains: "at least two regions"}
+        check: record_value
+        params: {record_type: infra_service, field: derived.min_replicas_per_region,
+                 threshold: {from_policy: {unit: replica}}}
+        cites: [{clause: RS-2, contains: "running configuration"}]
+
+      - id: RS-2.replicas
+        match: {clause: RS-2, contains: "Tier 2 services must run"}
+        check: record_value
+        params: {record_type: infra_service, field: derived.total_replicas,
+                 threshold: {from_policy: {unit: replica}}}
+        cites: [{clause: RS-2, contains: "running configuration"}]
+
+      - id: RS-3.dr_tier1
+        match: {clause: RS-3, contains: "Tier 1 services must have completed"}
+        check: recent_successful_event
+        params: &dr {record_type: dr_test, date_field: test_date,
+                     success_all_true: [derived.within_rto_target, derived.within_rpo_target],
+                     recorded_result_field: result, window: {from_policy: {unit: month}}}
+        cites: [{clause: RS-3, contains: "only considered successful"}]
+
+      - id: RS-3.dr_tier2
+        match: {clause: RS-3, contains: "Tier 2 services must have completed"}
+        check: recent_successful_event
+        params: *dr
+        cites: [{clause: RS-3, contains: "only considered successful"}]
+
+      - id: RS-4.backups
+        explain: >-
+          {{ e }} holds Confidential or Restricted data but its backups do not meet the standard: {{ reasons | join('; ') }}.
+        match: {clause: RS-4, contains: "backups enabled"}
+        check: record_conditions
+        params:
+          record_type: infra_service
+          conditions:
+            - {field: backups.enabled, eq: true}
+            - {field: backups.encrypted, eq: true}
+            - {field: backups.frequency_hours, threshold: {from_policy: {unit: hour}}}
+
+      - id: RS-4.restore_test
+        explain: >-
+          {{ e }} has no recent enough restore test ({{ reasons[0] }}). A backup that has not been restored recently is
+          not proven to work.
+        match: {clause: RS-4, contains: "restore test"}
+        check: record_conditions
+        params:
+          record_type: infra_service
+          conditions:
+            - {field: backups.last_restore_test, max_age: {from_policy: {unit: day}}}
+        scope: {same_as: {clause: RS-4, contains: "backups enabled"}}
+        interpretation: "The restore-test sentence has no scope of its own; it inherits the previous sentence's (Confidential or Restricted data)."
+
+      - id: RS-5.dependencies
+        match: {clause: RS-5, contains: "must not have a hard dependency"}
+        check: no_lower_tier_dependency
+        params: {record_type: infra_service, field: dependencies}
+        scope: {all: true}
+        interpretation: "Every service; the tiers in the sentence are an example (e.g. T1 depending on T2 or T3)."
+
+      - id: RS-6.certificates
+        match: {clause: RS-6, contains: "TLS certificates"}
+        check: child_min_days
+        params: {record_type: infra_service.tls_certs, date_field: expires_at,
+                 threshold: {from_policy: {unit: day}}, none_status: not_applicable}
+        scope: {all: true}
+        interpretation: "Production endpoints = TLS certificates recorded in the running configuration of production services; services with none recorded are not applicable."
+
+      - id: RS-7.oncall
+        explain: "{{ e }}, a {{ tier }} service, has no active on-call rotation recorded, so nobody is paged when it fails."
+        match: {clause: RS-7, contains: "on-call rotation"}
+        check: record_conditions
+        params:
+          record_type: infra_service
+          conditions:
+            - {field: oncall_rotation, present: true}
+        scope: {tiers: [T1, T2]}
+        interpretation: "'Critical services' is not defined by the standard; interpreted as Tier 1 and Tier 2."
+
+      - id: RS-9.controls         # expands to one binding per row of the clause's controls table
+        match: {clause: RS-9, table_rows: true}
+        check: control_performance
+        params:
+          record_type: control_measurement
+          control_field: control_id
+          period_field: week_ending
+          freq_days: 7
+          breach_field: derived.breach
+          run_field: derived.consecutive_breaches
+          threshold_source_field: derived.threshold_source
+          finding_run: {from_policy: {match: {clause: RS-9, contains: "consecutive weeks"}, unit: consecutive_week}}
+        scope_phrases:            # scope wording in the table that needs data to evaluate
+          "backups enabled": {record_type: infra_service, field: backups.enabled, eq: true}
+        cites:
+          - {clause: RS-9, contains: "consecutive weeks"}
+          - {clause: RS-9, contains: "single-week breach"}
+          - {clause: RS-9, contains: "Missing telemetry"}

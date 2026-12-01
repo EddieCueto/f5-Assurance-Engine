@@ -1,0 +1,51 @@
+# Plain-English explanation of each verdict, for analysts and the Head of Resilience.
+# One template per check (and per status); a binding in requirements.yaml can override with its own `explain:`.
+# Templates are Jinja2 (sandboxed). Available names:
+#   e        service name and id, e.g. "ledger-core (SVC-007)"      tier   e.g. "Tier 1" (or "unregistered")
+#   clause   e.g. "RS-3"          req     the requirement sentence from the policy
+#   m        measured values of the check (see each check)       p   policy values used: p.window.value, p.window.unit ...
+#   reasons  the technical reasons (list)                        control  control id for RS-9 rows (e.g. CT-BKP-01)
+#   need(x)  "at least 2 regions" / "more than 30 days" from a policy value
+# The technical reasons are always kept next to the explanation, so nothing is lost by simplifying here.
+
+defaults:
+  insufficient_evidence: "{{ e }} cannot be assessed against {{ clause }}: {{ reasons[0] }}. Missing evidence is not treated as compliance."
+  not_applicable: "{{ clause }} does not apply to {{ e }}: {{ reasons[0] if reasons else 'out of scope' }}."
+  compliant: "{{ e }} meets {{ clause }}."
+  excepted_suffix: " This is covered by exception {{ x.id }}, approved by {{ x.approved_by }} until {{ x.expires_on }}, so it is reported as excepted rather than as a finding."
+
+checks:
+  registered:
+    non_compliant: >-
+      {% if 'not registered' in reasons[0] %}{{ e }} is running in production but is not in the service inventory, so it has
+      no recorded tier or owner and nobody is accountable for its resilience.{% else %}{{ e }} is in the service inventory but
+      {{ reasons[0] | replace('registered without ', 'has no ') | replace('_', ' ') }}, which the standard requires.{% endif %}
+  record_value:
+    non_compliant: "{{ e }}, a {{ tier }} service, is actually running with {{ m.value }} {{ p.threshold.unit }}{{ 's' if m.value != 1 }}; the standard requires {{ need(p.threshold) }}."
+  recent_successful_event:
+    non_compliant: >-
+      {{ e }}, a {{ tier }} service, has not had a successful disaster-recovery test in the last {{ p.window.value | int }} {{ p.window.unit }}s
+      (since {{ m.cutoff }}); {% if m.last_success %}the last successful test was on {{ m.last_success }}{% else %}no successful test is recorded{% endif %}.
+      {%- if reasons | select('search', 'overridden') | list %} A later test was recorded as passed but missed its recovery-time or recovery-point target, so it does not count.{% endif %}
+  record_conditions:
+    non_compliant: "{{ e }} does not meet {{ clause }} (\"{{ req }}\"): {{ reasons | join('; ') }}."
+  no_lower_tier_dependency:
+    non_compliant: >-
+      {{ e }}, a {{ tier }} service, depends on a less critical service ({{ reasons[0] }}). If that service fails, {{ e }} fails with it,
+      so it is only as resilient as the weaker tier.
+  child_min_days:
+    non_compliant: >-
+      {% if m.min_days < 0 %}A TLS certificate on {{ e }} expired {{ -m.min_days }} days ago{% else %}A TLS certificate on {{ e }} expires in
+      {{ m.min_days }} days{% endif %}; the standard requires {{ need(p.threshold) }} of remaining validity.
+  control_performance:
+    non_compliant: >-
+      Control {{ control }} on {{ e }} missed its target ({{ need(p.threshold) }}) for {{ m.max_run }} weeks in a row; two or more
+      consecutive weeks is a finding under {{ clause }}.
+    observation: >-
+      Control {{ control }} on {{ e }} missed its target ({{ need(p.threshold) }}) in {{ m.breaches }} week{{ 's' if m.breaches != 1 }}, never two in a row;
+      the standard treats that as an observation, not a finding.
+    insufficient_evidence: >-
+      {% if not m.weeks_expected %}Control {{ control }} has never reported telemetry for {{ e }}, so it cannot be assessed.
+      Missing telemetry is not evidence of compliance.{% else %}{{ m.weeks_expected - m.weeks_reported }} of {{ m.weeks_expected }} weeks of telemetry for control {{ control }} are missing for {{ e }}
+      ({{ m.missing_weeks[0] if m.missing_weeks else '' }}{{ ' to ' ~ m.missing_weeks[-1] if m.missing_weeks | length > 1 else '' }}).
+      Missing telemetry is not evidence of compliance, so it cannot be assessed.{% endif %}
