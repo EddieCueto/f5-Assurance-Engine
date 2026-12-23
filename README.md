@@ -316,7 +316,7 @@ A React 18 + Vite + TypeScript app in `frontend/`, built inside Docker; no local
 | **Requirements** | the catalogue with how each requirement is tested; **Draft bindings** (Part B2) with leave-one-out comparison, per-binding validation and dry run, accept/reject, YAML export |
 | **Assessments** | history with inputs and verdicts hashes; diff of failing verdicts (new / resolved / changed) between any two |
 
-To regenerate the lock: `docker run --rm -u 1000 -e HOME=/tmp -v $PWD/ui:/ui -w /ui node:22.12.0-bookworm-slim npm
+To regenerate the lock: `docker run --rm -u 1000 -e HOME=/tmp -v $PWD/frontend:/ui -w /ui node:22.12.0-bookworm-slim npm
 install --package-lock-only`.
 
 ## API

@@ -1,0 +1,41 @@
+service_id,name,tier,owner_team,cloud,regions_declared,rto_minutes_target,rpo_minutes_target,data_classification,lifecycle
+SVC-001,api-edge,T1,Core Banking,azure,"northeurope,westeurope",30,5,Confidential,production
+SVC-002,replication-hub,T1,Customer,azure,"northeurope,westeurope",30,5,Restricted,production
+SVC-003,payments-gateway,T1,Payments,aws,"eu-west-1,eu-central-1",30,15,Restricted,production
+SVC-004,account-service,T1,Payments,azure,"northeurope,westeurope",30,15,Restricted,production
+SVC-005,settlement-engine,T1,Core Banking,aws,"eu-west-1,eu-central-1",30,5,Restricted,production
+SVC-006,card-tokenizer,T1,Risk,azure,"northeurope,westeurope",60,5,Restricted,production
+SVC-007,ledger-core,T1,Corporate IT,aws,"eu-west-1,eu-central-1",60,5,Restricted,production
+SVC-008,kyc-checker,T1,Core Banking,aws,"eu-west-1,eu-central-1",60,5,Confidential,production
+SVC-009,oncall-paging,T1,,azure,"northeurope,westeurope",60,15,Restricted,production
+SVC-010,statement-render,T1,Payments,azure,"northeurope,westeurope",30,15,Restricted,production
+SVC-011,customer-auth,T1,Risk,aws,"eu-west-1,eu-central-1",60,15,Confidential,production
+SVC-012,fx-rates,T1,Core Banking,azure,"northeurope,westeurope",30,5,Confidential,production
+SVC-013,limits-service,T1,Core Banking,azure,"northeurope,westeurope",30,15,Confidential,production
+SVC-014,fraud-scoring,T1,Core Banking,aws,"eu-west-1,eu-central-1",60,5,Restricted,production
+SVC-015,loyalty-points,T1,Payments,azure,"northeurope,westeurope",30,5,Restricted,production
+SVC-016,case-mgmt,T2,Payments,azure,northeurope,240,60,Confidential,production
+SVC-017,chargeback-svc,T1,Customer,aws,"eu-west-1,eu-central-1",60,15,Restricted,production
+SVC-018,consent-store,T1,Risk,aws,"eu-west-1,eu-central-1",30,5,Confidential,production
+SVC-019,partner-api,T2,Payments,aws,eu-west-1,480,60,Confidential,production
+SVC-020,audit-log-store,T1,Risk,azure,"northeurope,westeurope",60,5,Confidential,production
+SVC-021,reporting-mart,T2,Data,azure,northeurope,480,60,Confidential,production
+SVC-022,event-bus,T2,Identity,gcp,europe-west1,480,60,Confidential,production
+SVC-023,doc-vault,T1,Core Banking,azure,"northeurope,westeurope",60,5,Restricted,production
+SVC-024,crm-sync,T2,Risk,gcp,europe-west1,480,60,Confidential,production
+SVC-025,pricing-engine,T2,Platform,aws,eu-west-1,480,60,Confidential,production
+SVC-026,search-index,T2,Platform,gcp,europe-west1,480,60,Confidential,production
+SVC-027,feature-flags,T2,Identity,azure,northeurope,480,60,Confidential,production
+SVC-028,secrets-broker,T1,Data,azure,"northeurope,westeurope",30,5,Confidential,production
+SVC-029,notification-batch,T3,Data,gcp,europe-west1,1440,1440,Internal,production
+SVC-030,marketing-cms,T3,Core Banking,aws,eu-west-1,1440,1440,Internal,production
+SVC-031,public-website,T3,Payments,gcp,europe-west1,1440,1440,Internal,production
+SVC-032,sanctions-screen,T2,Payments,azure,northeurope,480,60,Confidential,production
+SVC-033,data-lake-ingest,T2,Data,gcp,europe-west1,480,60,Confidential,production
+SVC-034,ml-feature-store,T3,Risk,aws,eu-west-1,1440,1440,Internal,production
+SVC-035,billing-export,T2,Identity,azure,northeurope,240,60,Confidential,production
+SVC-036,legacy-ftp-bridge,T3,Identity,aws,eu-west-1,1440,1440,Internal,production
+SVC-037,hr-portal,T3,Payments,azure,northeurope,1440,1440,Public,production
+SVC-038,status-page,T3,Data,azure,northeurope,1440,1440,Public,production
+SVC-039,analytics-sandbox,T3,Customer,gcp,europe-west1,1440,1440,Public,production
+SVC-040,dev-portal,T3,Risk,aws,eu-west-1,1440,1440,Internal,production
